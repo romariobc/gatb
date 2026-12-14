@@ -168,6 +168,54 @@ function renderMessages(patient) {
     `;
 }
 
+function renderHandoff(patient) {
+    const tasks = patient.tasks || [];
+    const active = currentTab === 'active';
+    const open = tasks.filter(task => !task.done);
+    const complete = tasks.filter(task => task.done);
+    const taskList = (done) => tasks.map((task, index) => {
+        if (Boolean(task.done) !== done) return '';
+        return `<li><div><strong>${escapeHTML(task.text)}</strong><br>Responsável · ${escapeHTML(task.owner)}</div>
+            ${active ? `<button type="button" onclick="toggleTask('${patient.id}', ${index})">${done ? 'Reabrir' : 'Concluir'}</button>` : ''}</li>`;
+    }).join('');
+    return `<section class="handoff">
+        <h3>Indicação</h3><p>${escapeHTML(patient.indication) || 'Ainda não registrada'}</p>
+        ${active ? `<details><summary>Editar indicação</summary>
+            <form onsubmit="event.preventDefault(); saveIndication('${patient.id}', this)">
+            <label>Indicação registrada<textarea name="indication">${escapeHTML(patient.indication)}</textarea></label>
+            <button>Salvar indicação</button></form></details>` : ''}
+        <h3>Pendências do plantão · ${open.length}</h3>
+        ${open.length ? `<ul>${taskList(false)}</ul>` : '<p>Nenhuma pendência aberta registrada.</p>'}
+        ${active ? `<details><summary>Adicionar pendência</summary>
+            <form onsubmit="event.preventDefault(); addTask('${patient.id}', this)">
+            <label>Próxima ação<input name="actionText" required pattern=".*\\S.*"></label>
+            <label>Responsável<input name="owner" required pattern=".*\\S.*"></label>
+            <button>Salvar pendência</button></form></details>` : ''}
+        ${complete.length ? `<details><summary>Concluídas · ${complete.length}</summary><ul>${taskList(true)}</ul></details>` : ''}
+    </section>`;
+}
+
+async function saveIndication(id, form) {
+    await api.update(id, { indication: form.elements.indication.value.trim() });
+    await reload();
+}
+
+async function addTask(id, form) {
+    const patient = patients.find(p => p.id === id);
+    const text = form.elements.actionText.value.trim();
+    const owner = form.elements.owner.value.trim();
+    if (!text || !owner) return;
+    await api.update(id, { tasks: [...(patient.tasks || []), { text, owner, done: false }] });
+    await reload();
+}
+
+async function toggleTask(id, index) {
+    const patient = patients.find(p => p.id === id);
+    const tasks = patient.tasks.map((task, i) => i === index ? { ...task, done: !task.done } : task);
+    await api.update(id, { tasks });
+    await reload();
+}
+
 function switchTab(tab) {
     currentTab = tab;
     document.getElementById('tabActive').className = tab === 'active' ? 'tab-btn active' : 'tab-btn';
@@ -224,6 +272,7 @@ function render() {
                     <div class="progress-container">
                         <div class="progress-bar" style="width: ${status.percent}%; background-color: ${status.color}"></div>
                     </div>
+                    ${renderHandoff(p)}
                     <div class="actions">
                         <button class="btn-sm btn-move" onclick="moveBed('${p.id}')">Mover leito</button>
                         <button class="btn-sm btn-renew" onclick="renew('${p.id}')">Prorrogar</button>
@@ -245,6 +294,7 @@ function render() {
                             <strong>Finalizado em: ${formatDateBR(p.endDate)}</strong>
                         </div>
                     </div>
+                    ${renderHandoff(p)}
                     <div class="actions">
                         <button class="btn-sm btn-restore" onclick="restore('${p.id}')">Restaurar</button>
                         <button class="btn-sm btn-delete" onclick="deletePermanent('${p.id}')">Excluir</button>
@@ -288,7 +338,8 @@ async function addCard() {
 
         const newPatient = {
 
-            name, location: loc, drug, start, duration: dur
+            name, location: loc, drug, start, duration: dur,
+            indication: document.getElementById('pIndication').value.trim(), tasks: []
         };
 
         // Salvar na API
@@ -298,6 +349,7 @@ async function addCard() {
         document.getElementById('pName').value = '';
         document.getElementById('pLoc').value = '';
         document.getElementById('pDrug').value = '';
+        document.getElementById('pIndication').value = '';
         document.getElementById('pStart').value = '';
         document.getElementById('pDuration').value = '';
 

@@ -64,4 +64,16 @@ summary { color: var(--primary); font-weight: 650; width: fit-content; padding: 
     .add-panel > * { flex: 1 1 145px; }
     header { margin-bottom: 18px; }
 }
-
+.handoff { background: #f4f7f3; padding: 14px 16px; border-radius: 8px; margin: 16px 0; }
+.handoff h3 { font-size: 15px; margin: 0 0 4px; }
+.handoff h3:not(:first-child) { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.handoff p, .handoff ul { margin: 0; }
+.handoff ul { list-style: none; padding: 0; }
+.handoff li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
+.handoff li div { min-width: 0; }
+.handoff li button { flex-shrink: 0; }
+.handoff details { margin: 4px 0 0; }
+.handoff summary, .handoff button { font-size: 14px; }
+.handoff form, .handoff label { display: grid; gap: 6px; }
+.handoff form { gap: 10px; }
+.handoff form button { justify-self: start; }

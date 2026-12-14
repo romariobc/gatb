@@ -9,8 +9,8 @@ Piloto de estudos em farmácia hospitalar e desenvolvimento web. O projeto explo
 ## Experimente uma passagem de plantão
 
 1. Localize o **Caso Aurora**, no leito 104. Na primeira visita ele aparece no terceiro dia de um ciclo fictício de sete dias.
-2. Abra **Mensagens**. A farmácia deixou uma dúvida sobre a indicação. Registre uma observação com nome fictício e veja como o registro aparece para a leitura seguinte.
-3. Clique em **Dar alta** e abra **Histórico**. Confira a data de encerramento e a conversa vinculada ao caso. Use **Restaurar** para voltar ao painel ativo.
+2. Leia a **Indicação** e as **Pendências do plantão** no cartão. Identifique quem acompanha a próxima ação. Conclua uma pendência e confira o registro em **Concluídas**.
+3. Clique em **Dar alta** e abra **Histórico**. Confira a data de encerramento, a indicação e as pendências vinculadas ao caso. Use **Restaurar** para voltar ao painel ativo.
 
 A demonstração inicia com dois casos ativos e um encerrado. Use apenas dados fictícios. As alterações sobrevivem ao recarregamento e ficam na sessão da aba. Cada endereço tem seu próprio armazenamento. A colaboração entre profissionais em dispositivos diferentes está fora do escopo desta edição.
 
@@ -18,7 +18,7 @@ A demonstração inicia com dois casos ativos e um encerrado. Use apenas dados f
 
 | Dificuldade observada | Decisão de projeto | O que ainda exige estudo |
 | --- | --- | --- |
-| A contagem D3/D7 ajuda a situar um tratamento, mas o cartão não explica sua indicação. | Aproximamos as mensagens do contador e incluímos uma dúvida de exemplo que o visitante pode responder. | Avaliar com farmacêuticos se a indicação precisa de campo próprio e quando revisá-la. |
+| A contagem D3/D7 ajuda a situar um tratamento, mas o cartão não explica sua indicação. | O cartão apresenta a indicação registrada e as pendências abertas com ação e responsável. As mensagens preservam a conversa. | Avaliar se o profissional identifica a próxima ação e quem a acompanha sem abrir a conversa. |
 | O modo de teste anterior devolvia registros fixos. A atualização simulava sucesso, mas uma nova leitura recuperava os exemplos originais. | A edição pública usa a mesma coleção da sessão para cadastrar, atualizar, encerrar e restaurar um caso. | Avaliar concorrência e autoria antes de retomar a escrita compartilhada. |
 | Datas fixas faziam todos os exemplos envelhecer. A contagem também usava a diferença absoluta para um início futuro. | Os exemplos são criados em relação à data da primeira visita. Um início futuro aparece como programado. | Confirmar com a equipe a convenção de contagem em transferências e interrupções. |
 | A primeira publicação na Vercel terminou com status pronto, mas a página retornou 404. | Corrigimos a lista de arquivos enviados e verificamos o endereço público, o painel e a passagem para o histórico. | Repetir a verificação a cada publicação nos dois provedores. |
@@ -29,7 +29,7 @@ O rótulo **Reavaliar** expressa a proximidade do fim previsto no exemplo. O pil
 
 O navegador recebe HTML, CSS e JavaScript da Vercel ou do Cloudflare Workers Static Assets. A camada em `public/demo.js` cria os casos e mantém as alterações em `sessionStorage`. A interface em `public/script.js` calcula os dias, renderiza os cartões e conduz as transições. A exportação usa jsPDF e AutoTable carregados de uma CDN externa.
 
-A versão anterior usava Azure Functions e Cosmos DB. O código e os workflows históricos estão em `legacy/azure/`. O piloto público funciona independentemente desses serviços. A retirada de recursos antigos e qualquer tratamento de registros históricos dependem de inventário na assinatura Azure.
+A versão anterior usava Azure Functions e Cosmos DB. O código e os workflows históricos estão em `legacy/azure/`. O piloto público funciona independentemente desses serviços. Em 14/12/2026, o portal de cobrança da Microsoft confirmou que a **Assinatura do Azure 1 foi excluída**. Os encargos da assinatura foram de R$ 0,00 em novembro e de R$ 0,00 em dezembro até a data da consulta. As faturas consultadas não identificaram cobranças do GATB.
 
 ## Executar e publicar
 

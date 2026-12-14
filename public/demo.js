@@ -9,8 +9,9 @@ function dateBefore(days) {
 function exampleCases() {
     return [
         { id: "aurora", name: "Caso Aurora", location: "104", drug: "Ceftriaxona", start: dateBefore(2), duration: 7, status: "active",
-          messages: [{ author: "Farmácia demo", role: "Farmacêutico(a)", type: "question", content: "Qual foi a indicação registrada para este tratamento?", timestamp: new Date().toISOString() }] },
-        { id: "ipe", name: "Caso Ipê", location: "208", drug: "Cefazolina", start: dateBefore(3), duration: 5, status: "active", messages: [] },
+          indication: "Pneumonia registrada na admissão", tasks: [{ text: "Conferir se o resultado da cultura já está disponível", owner: "Farmácia", done: false }],
+          messages: [{ author: "Farmácia demo", role: "Farmacêutico(a)", type: "question", content: "O pedido de cultura consta no prontuário fictício.", timestamp: new Date().toISOString() }] },
+        { id: "ipe", name: "Caso Ipê", location: "208", drug: "Cefazolina", start: dateBefore(3), duration: 5, status: "active", indication: "", tasks: [{ text: "Confirmar a indicação com a equipe assistente", owner: "Equipe médica", done: false }], messages: [] },
         { id: "mare", name: "Caso Maré", location: "302", drug: "Ceftriaxona", start: dateBefore(8), duration: 5, endDate: dateBefore(4), status: "history", messages: [] }
     ];
 }
