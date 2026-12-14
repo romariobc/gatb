@@ -1,0 +1,9 @@
+api
+legacy
+.github
+.claude
+.env*
+.wrangler
+docs
+README.md
+wrangler.jsonc

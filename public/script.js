@@ -1,101 +1,6 @@
-/**
- * GATB - Gestão de Antimicrobianos
- * Arquivo JavaScript principal (Refatorado para API)
- *
- * Sistema de gestão de tratamentos com antimicrobianos
- * Integração: SharePoint Lists via Power Automate
- */
-
-// ========================================
-// ESTADO DO SISTEMA
-// ========================================
-let currentTab = 'active'; // 'active' ou 'history'
-let patients = [];         // Lista de pacientes em tratamento ativo
-let history = [];          // Lista de pacientes que receberam alta
-
-// ========================================
-// CAMADA DE SERVIÇO (API)
-// ========================================
-
-const api = {
-    /**
-     * Busca todos os dados da API
-     */
-    async getAll() {
-        try {
-            const res = await fetch(`${CONFIG.API_BASE}/patients`);
-            if (!res.ok) throw new Error('Erro na requisição');
-            return await res.json(); // Retorna { patients: [], history: [] }
-        } catch (error) {
-            console.error("Erro API:", error);
-            alert("Erro ao conectar com servidor.");
-            return { patients: [], history: [] };
-        }
-    },
-
-    /**
-     * Cria um novo registro
-     */
-    async create(patient) {
-        try {
-            const res = await fetch(`${CONFIG.API_BASE}/patients`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(patient)
-            });
-            return res.ok;
-        } catch (error) {
-            console.error("Erro ao criar:", error);
-            return false;
-        }
-    },
-
-    /**
-     * Atualiza um registro existente
-     */
-    async update(id, updates) {
-        try {
-            const res = await fetch(`${CONFIG.API_BASE}/patients/${id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(updates)
-            });
-            return res.ok;
-        } catch (error) {
-            console.error("Erro ao atualizar:", error);
-            return false;
-        }
-    },
-
-    /**
-     * Move para histórico (alta) ou restaura
-     */
-    async move(patient, targetList) {
-        // Define o novo status baseado na lista de destino
-        const status = targetList === 'history' ? 'history' : 'active';
-        // Chama o update passando o status atualizado e quaisquer outras propriedades alteradas (já presentes em patient)
-        return this.update(patient.id, { ...patient, status });
-    },
-
-    /**
-     * Deleta um registro
-     */
-    async delete(id) {
-        try {
-            const res = await fetch(`${CONFIG.API_BASE}/patients/${id}`, {
-                method: 'DELETE'
-            });
-            return res.ok;
-        } catch (error) {
-            console.error("Erro ao deletar:", error);
-            return false;
-        }
-    }
-};
-
-// ========================================
-// CONTROLE DE INTERFACE (LOADING)
-// ========================================
+let currentTab = 'active';
+let patients = [];
+let history = [];
 
 function setLoading(isLoading) {
     const overlay = document.getElementById('loadingOverlay');
@@ -132,7 +37,7 @@ async function loadData() {
  */
 async function reload() {
     await loadData();
-    render(); // Redundante pois loadData chama render, mas garante
+
 }
 
 // ========================================
@@ -145,14 +50,16 @@ function getStatusInfo(p) {
     today.setHours(0, 0, 0, 0);
     const startDate = new Date(p.start + 'T00:00:00');
 
-    const diffTime = Math.abs(today - startDate);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    const diffTime = today - startDate;
+    const diffDays = Math.max(0, Math.round(diffTime / 86400000) + 1);
 
     let text = `D${diffDays} / D${p.duration}`;
     let color = 'var(--success)';
     let rawStatus = 'Em curso';
 
-    if (diffDays > p.duration) {
+    if (!diffDays) {
+        text = rawStatus = 'Programado';
+    } else if (diffDays > p.duration) {
         color = 'var(--danger)';
         text = `VENCIDO (+${diffDays - p.duration})`;
         rawStatus = 'Vencido';
@@ -217,7 +124,7 @@ function renderMessages(patient) {
         return `
             <div class="messages-section">
                 <div class="messages-header" onclick="toggleMessages('${patient.id}')">
-                    <span>💬 Mensagens (0)</span>
+                    <span>Mensagens (0)</span>
                     <button class="btn-toggle" aria-label="Expandir mensagens">▼</button>
                 </div>
                 <div id="messages-${patient.id}" class="messages-timeline hidden">
@@ -250,7 +157,7 @@ function renderMessages(patient) {
     return `
         <div class="messages-section">
             <div class="messages-header" onclick="toggleMessages('${patient.id}')">
-                <span>💬 Mensagens (${patient.messages.length})</span>
+                <span>Mensagens (${patient.messages.length})</span>
                 <button class="btn-toggle" aria-label="Expandir mensagens">▼</button>
             </div>
             <div id="messages-${patient.id}" class="messages-timeline hidden">
@@ -275,6 +182,8 @@ function switchTab(tab) {
 
 function render() {
     const grid = document.getElementById('cardGrid');
+    document.getElementById('tabActive').textContent = 'Em curso · ' + patients.length;
+    document.getElementById('tabHistory').textContent = 'Histórico · ' + history.length;
     const searchTerm = document.getElementById('searchInput').value.toLowerCase();
     grid.innerHTML = '';
 
@@ -304,21 +213,21 @@ function render() {
             cardHTML = `
                 <div class="card" style="border-left-color: ${status.color}">
                     <div class="card-header">
-                        <span class="patient-name">${p.name}</span>
-                        <span class="location">${p.location}</span>
+                        <span class="patient-name">${escapeHTML(p.name)}</span>
+                        <span class="location">Leito ${escapeHTML(p.location)}</span>
                     </div>
                     <div class="antibiotic-info">
-                        <div class="drug-name">${p.drug}</div>
+                        <div class="drug-name">${escapeHTML(p.drug)}</div>
                         <div class="dates">Início: ${formatDateBR(p.start)}</div>
                     </div>
-                    <div class="day-counter" style="color: ${status.color}">${status.text}</div>
+                    <div class="day-counter" style="color: ${status.color}">${status.text} <small>${status.rawStatus}</small></div>
                     <div class="progress-container">
                         <div class="progress-bar" style="width: ${status.percent}%; background-color: ${status.color}"></div>
                     </div>
                     <div class="actions">
-                        <button class="btn-sm btn-move" onclick="moveBed('${p.id}')">📍 Leito</button>
-                        <button class="btn-sm btn-renew" onclick="renew('${p.id}')">🔄 +Dias</button>
-                        <button class="btn-sm btn-discharge" onclick="discharge('${p.id}')">✅ Alta</button>
+                        <button class="btn-sm btn-move" onclick="moveBed('${p.id}')">Mover leito</button>
+                        <button class="btn-sm btn-renew" onclick="renew('${p.id}')">Prorrogar</button>
+                        <button class="btn-sm btn-discharge" onclick="discharge('${p.id}')">Dar alta</button>
                     </div>
                     ${renderMessages(p)}
                 </div>`;
@@ -326,19 +235,19 @@ function render() {
             cardHTML = `
                 <div class="card history-card">
                     <div class="card-header">
-                        <span class="patient-name">${p.name}</span>
-                        <span class="location" style="background:#ddd;">${p.location}</span>
+                        <span class="patient-name">${escapeHTML(p.name)}</span>
+                        <span class="location">Leito ${escapeHTML(p.location)}</span>
                     </div>
                     <div class="antibiotic-info">
-                        <div class="drug-name">${p.drug}</div>
+                        <div class="drug-name">${escapeHTML(p.drug)}</div>
                         <div class="dates">
                             Início: ${formatDateBR(p.start)}<br>
                             <strong>Finalizado em: ${formatDateBR(p.endDate)}</strong>
                         </div>
                     </div>
                     <div class="actions">
-                        <button class="btn-sm btn-restore" onclick="restore('${p.id}')">↩ Restaurar</button>
-                        <button class="btn-sm btn-delete" onclick="deletePermanent('${p.id}')">🗑 Excluir</button>
+                        <button class="btn-sm btn-restore" onclick="restore('${p.id}')">Restaurar</button>
+                        <button class="btn-sm btn-delete" onclick="deletePermanent('${p.id}')">Excluir</button>
                     </div>
                     ${renderMessages(p)}
                 </div>`;
@@ -353,7 +262,7 @@ function render() {
  */
 function toggleMessages(patientId) {
     const timeline = document.getElementById(`messages-${patientId}`);
-    const header = event.target.closest('.messages-header');
+    const header = timeline.previousElementSibling;
     const btn = header.querySelector('.btn-toggle');
 
     // Toggle visibilidade
@@ -374,11 +283,11 @@ async function addCard() {
     const start = document.getElementById('pStart').value;
     const dur = parseInt(document.getElementById('pDuration').value);
 
-    if (name && loc && drug && start && dur) {
+    if (name.trim() && loc.trim() && drug.trim() && start && Number.isInteger(dur) && dur > 0) {
         setLoading(true);
 
         const newPatient = {
-            id: Date.now(), // ID temporário, idealmente o SharePoint retorna o ID real
+
             name, location: loc, drug, start, duration: dur
         };
 
@@ -449,7 +358,12 @@ async function moveBed(id) {
 async function renew(id) {
     const p = patients.find(x => x.id === id);
     const moreDays = prompt(`Adicionar quantos dias?`, "3");
-    if (moreDays) {
+    if (moreDays === null) return;
+    if (!/^[1-9]\d*$/.test(moreDays) || !Number.isSafeInteger(p.duration + Number(moreDays))) {
+        alert("Informe um número inteiro positivo.");
+        return;
+    }
+    {
         setLoading(true);
         const newDuration = p.duration + parseInt(moreDays);
         await api.update(id, { duration: newDuration });
@@ -618,7 +532,7 @@ function getMessageTypeLabel(type) {
 function saveAuthorToLocalStorage(name, role) {
     try {
         const authorData = { name, role, savedAt: new Date().toISOString() };
-        localStorage.setItem('gatb_author', JSON.stringify(authorData));
+        sessionStorage.setItem('gatb_author', JSON.stringify(authorData));
     } catch (error) {
         console.warn('Não foi possível salvar autor no LocalStorage:', error);
     }
@@ -630,7 +544,7 @@ function saveAuthorToLocalStorage(name, role) {
  */
 function getAuthorFromLocalStorage() {
     try {
-        const data = localStorage.getItem('gatb_author');
+        const data = sessionStorage.getItem('gatb_author');
         return data ? JSON.parse(data) : null;
     } catch (error) {
         console.warn('Erro ao recuperar autor do LocalStorage:', error);

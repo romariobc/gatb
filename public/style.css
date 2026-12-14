@@ -1,573 +1,67 @@
-/**
- * GATB - Gestão de Antimicrobianos
- * Arquivo de estilos CSS
- * Desenvolvido para ambiente hospitalar
- */
-
-/* ========================================
-   VARIÁVEIS CSS (Design Tokens)
-   ======================================== */
 :root {
-    --bg-color: #f0f2f5;
-    --card-bg: #ffffff;
-    --primary: #007bff;
-    --secondary: #6c757d;
-    --success: #28a745;
-    --warning: #ffc107;
-    --danger: #dc3545;
-    --text-dark: #333;
-    --text-light: #666;
-
-    /* Variáveis para Sistema de Mensagens */
-    --message-bg: #f9f9f9;
-    --message-border: #e0e0e0;
-    --message-observation-bg: #e3f2fd;
-    --message-observation-color: #1976d2;
-    --message-question-bg: #fff3e0;
-    --message-question-color: #f57c00;
-    --message-alert-bg: #ffebee;
-    --message-alert-color: #c62828;
-    --message-form-bg: #ffffff;
-    --message-form-border: #cccccc;
-}
-
-/* ========================================
-   RESET E ESTILOS GLOBAIS
-   ======================================== */
-body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background-color: var(--bg-color);
-    margin: 0;
-    padding: 20px;
-}
-
-/* ========================================
-   HEADER (CABEÇALHO)
-   ======================================== */
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    flex-wrap: wrap;
-    gap: 15px;
-}
-
-h1 {
-    color: var(--text-dark);
-    font-size: 24px;
-    margin: 0;
-}
-
-.btn-export {
-    background-color: var(--text-dark);
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 5px;
-    cursor: pointer;
-    font-weight: 500;
-}
-
-.btn-export:hover {
-    background-color: #000;
-}
-
-/* ========================================
-   SISTEMA DE ABAS (TABS)
-   ======================================== */
-.tab-container {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 20px;
-    border-bottom: 2px solid #ddd;
-    padding-bottom: 10px;
-}
-
-.tab-btn {
-    background: none;
-    border: none;
-    padding: 10px 20px;
-    font-size: 16px;
-    cursor: pointer;
-    color: var(--text-light);
-    border-radius: 5px;
-    font-weight: bold;
-}
-
-.tab-btn.active {
-    background-color: var(--primary);
-    color: white;
-}
-
-/* ========================================
-   BUSCA E INPUTS
-   ======================================== */
-.search-container {
-    margin-bottom: 20px;
-}
-
-.search-input {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    box-sizing: border-box;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-}
-
-/* Painel de adição de pacientes */
-.add-panel {
-    background: var(--card-bg);
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 30px;
-}
-
-/* Ocultar painel de adição quando estiver visualizando histórico */
-.add-panel.hidden {
-    display: none;
-}
-
-input, select {
-    padding: 10px;
-    border: 1px solid #ddd;
-    border-radius: 5px;
-    flex: 1;
-    min-width: 140px;
-}
-
-button.add-btn {
-    background-color: var(--primary);
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 5px;
-    cursor: pointer;
-    font-weight: bold;
-}
-
-/* ========================================
-   SISTEMA DE CARDS
-   ======================================== */
-.grid-container {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 20px;
-}
-
-.card {
-    background: var(--card-bg);
-    border-radius: 12px;
-    padding: 20px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-    border-left: 6px solid var(--success);
-    transition: transform 0.2s;
-    position: relative;
-}
-
-/* Estilo específico para cards do Histórico */
-.card.history-card {
-    border-left-color: var(--secondary) !important;
-    opacity: 0.9;
-    background-color: #f8f9fa;
-}
-
-/* ========================================
-   CONTEÚDO DOS CARDS
-   ======================================== */
-.card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 10px;
-}
-
-.patient-name {
-    font-size: 18px;
-    font-weight: bold;
-    color: var(--text-dark);
-}
-
-.location {
-    font-size: 12px;
-    background: #eee;
-    padding: 4px 8px;
-    border-radius: 4px;
-    color: var(--text-light);
-}
-
-.drug-name {
-    font-size: 16px;
-    color: var(--primary);
-    font-weight: 600;
-}
-
-.history-card .drug-name {
-    color: var(--secondary);
-}
-
-.dates {
-    font-size: 12px;
-    color: var(--text-light);
-    margin-top: 5px;
-}
-
-/* ========================================
-   BARRA DE PROGRESSO
-   ======================================== */
-.progress-container {
-    background-color: #e9ecef;
-    border-radius: 5px;
-    height: 8px;
-    margin-top: 10px;
-    overflow: hidden;
-}
-
-.progress-bar {
-    height: 100%;
-    transition: width 0.3s;
-}
-
-.day-counter {
-    font-size: 20px;
-    font-weight: bold;
-    text-align: center;
-    margin-top: 15px;
-}
-
-/* ========================================
-   BOTÕES DE AÇÃO NOS CARDS
-   ======================================== */
-.actions {
-    display: flex;
-    gap: 5px;
-    border-top: 1px solid #eee;
-    padding-top: 15px;
-    margin-top: 15px;
-}
-
-.btn-sm {
-    flex: 1;
-    padding: 8px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 12px;
-    color: white;
-}
-
-.btn-move {
-    background-color: #6c757d;
-}
-
-.btn-renew {
-    background-color: #17a2b8;
-}
-
-/* Botão de alta verde para ser positivo (fim de tratamento) */
-.btn-discharge {
-    background-color: var(--success);
-}
-
-.btn-restore {
-    background-color: #ffc107;
-    color: #333;
-}
-
-.btn-delete {
-    background-color: var(--danger);
-}
-
-/* ========================================
-   SISTEMA DE MENSAGENS
-   ======================================== */
-.messages-section {
-    margin-top: 15px;
-    border-top: 1px solid var(--message-border);
-    padding-top: 10px;
-}
-
-.messages-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    cursor: pointer;
-    padding: 8px;
-    background: var(--message-bg);
-    border-radius: 4px;
-    transition: background-color 0.2s;
-}
-
-.messages-header:hover {
-    background: #f0f0f0;
-}
-
-.messages-header span {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-dark);
-}
-
-.btn-toggle {
-    background: none;
-    border: none;
-    cursor: pointer;
-    font-size: 14px;
-    transition: transform 0.3s;
-    padding: 0;
-    color: var(--text-light);
-}
-
-.btn-toggle.expanded {
-    transform: rotate(180deg);
-}
-
-/* Timeline de mensagens */
-.messages-timeline {
-    max-height: 400px;
-    overflow-y: auto;
-    padding: 10px 0;
-}
-
-.messages-timeline.hidden {
-    display: none;
-}
-
-/* Scrollbar customizada */
-.messages-timeline::-webkit-scrollbar {
-    width: 6px;
-}
-
-.messages-timeline::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 3px;
-}
-
-.messages-timeline::-webkit-scrollbar-thumb {
-    background: #888;
-    border-radius: 3px;
-}
-
-.messages-timeline::-webkit-scrollbar-thumb:hover {
-    background: #555;
-}
-
-/* Card de mensagem individual */
-.message {
-    background: var(--message-bg);
-    border-left: 3px solid var(--primary);
-    padding: 10px;
-    margin-bottom: 10px;
-    border-radius: 4px;
-    transition: box-shadow 0.2s;
-}
-
-.message:hover {
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.message-header {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    margin-bottom: 5px;
-    flex-wrap: wrap;
-}
-
-.message-header strong {
-    color: var(--text-dark);
-    font-size: 14px;
-}
-
-.message-role {
-    font-size: 12px;
-    color: var(--text-light);
-    font-style: italic;
-}
-
-.message-time {
-    font-size: 11px;
-    color: #999;
-    margin-left: auto;
-}
-
-.message-content {
-    margin: 8px 0;
-    line-height: 1.4;
-    color: var(--text-dark);
-    font-size: 14px;
-    word-wrap: break-word;
-}
-
-/* Badges de tipo de mensagem */
-.message-badge {
-    display: inline-block;
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-weight: 500;
-}
-
-.message-badge.observation {
-    background: var(--message-observation-bg);
-    color: var(--message-observation-color);
-}
-
-.message-badge.question {
-    background: var(--message-question-bg);
-    color: var(--message-question-color);
-}
-
-.message-badge.alert {
-    background: var(--message-alert-bg);
-    color: var(--message-alert-color);
-}
-
-/* Mensagem vazia (quando não há mensagens) */
-.messages-empty {
-    text-align: center;
-    color: var(--text-light);
-    padding: 20px;
-    font-size: 14px;
-    font-style: italic;
-}
-
-/* Formulário de nova mensagem */
-.add-message-form {
-    display: grid;
-    gap: 8px;
-    margin-top: 10px;
-    padding: 10px;
-    background: var(--message-form-bg);
-    border: 1px dashed var(--message-form-border);
-    border-radius: 4px;
-}
-
-.add-message-form input,
-.add-message-form select,
-.add-message-form textarea {
-    padding: 8px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-family: inherit;
-    font-size: 14px;
-}
-
-.add-message-form input:focus,
-.add-message-form select:focus,
-.add-message-form textarea:focus {
-    outline: none;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.1);
-}
-
-.add-message-form textarea {
-    min-height: 60px;
-    resize: vertical;
-}
-
-.add-message-form button {
-    background: var(--success);
-    color: white;
-    border: none;
-    padding: 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 500;
-    font-size: 14px;
-    transition: background-color 0.2s;
-}
-
-.add-message-form button:hover {
-    background: #218838;
-}
-
-.add-message-form button:active {
-    transform: scale(0.98);
-}
-
-/* ========================================
-   MENSAGENS DE ESTADO
-   ======================================== */
-.no-results {
-    grid-column: 1 / -1;
-    text-align: center;
-    color: var(--text-light);
-    margin-top: 20px;
-}
-
-/* ========================================
-   RESPONSIVIDADE
-   ======================================== */
-@media (max-width: 768px) {
-    header {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
-    .tab-container {
-        flex-direction: column;
-    }
-
-    .grid-container {
-        grid-template-columns: 1fr;
-    }
-
-    .add-panel {
-        flex-direction: column;
-    }
-
-    input, select {
-        width: 100%;
-    }
-}
-
-/* ========================================
-   LOADING OVERLAY
-   ======================================== */
-.loading-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(255, 255, 255, 0.8);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-    opacity: 1;
-    transition: opacity 0.3s ease-in-out;
-}
-
-.loading-overlay.hidden {
-    opacity: 0;
-    pointer-events: none;
-}
-
-.spinner {
-    border: 5px solid #f3f3f3;
-    border-top: 5px solid var(--primary);
-    border-radius: 50%;
-    width: 50px;
-    height: 50px;
-    animation: spin 1s linear infinite;
-    margin-bottom: 15px;
-}
-
-.loading-text {
-    font-weight: bold;
-    color: var(--text-dark);
-}
-
-@keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
+    --ink: #173c37; --primary: #176658; --bg: #f4f6f2; --success: #276c57;
+    --warning: #865417; --danger: #9d3934; --line: #ccd8d0; --muted: #526a62;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+.mast { background: #143c35; color: white; display: flex; align-items: center; gap: 18px; padding: 16px max(5vw,calc((100vw - 1160px)/2)); }
+.mast strong { font: 700 22px Georgia,serif; letter-spacing: .08em; }
+.mast span { border-left: 1px solid #809b92; padding-left: 18px; }
+.mast a { margin-left: auto; color: #e2f3e8; font-size: 14px; }
+main { max-width: 1240px; margin: auto; padding: 48px 40px 80px; }
+header, .card-header, .messages-header, .message-header, .actions, .tab-container { display: flex; align-items: center; gap: 10px; }
+header, .card-header, .messages-header { justify-content: space-between; }
+header { margin-bottom: 34px; flex-wrap: wrap; }
+h1 { font: 500 clamp(30px,4vw,52px)/1.08 Georgia,serif; letter-spacing: -.035em; margin: 0; }
+.intro { margin: 10px 0 0; color: var(--muted); }
+button, input, textarea, select { font: inherit; }
+button, summary { cursor: pointer; }
+button { border: 1px solid var(--line); border-radius: 7px; padding: 8px 12px; background: white; color: var(--ink); }
+button:hover, summary:hover { background: #edf5ee; }
+:focus-visible { outline: 3px solid #2874ae; outline-offset: 2px; }
+.tab-container { border-bottom: 1px solid var(--line); gap: 22px; }
+.tab-btn { font-weight: 600; border: 0; background: transparent; border-radius: 0; padding: 12px 2px; }
+.tab-btn.active { border-bottom: 3px solid var(--primary); }
+.search-container { margin: 20px 0 12px; }
+input, textarea, select { background: white; border: 1px solid var(--line); border-radius: 6px; padding: 10px; max-width: 100%; color: var(--ink); }
+.search-input { width: 100%; }
+details { margin-bottom: 22px; }
+summary { color: var(--primary); font-weight: 650; width: fit-content; padding: 6px 0; }
+.add-panel { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 0; }
+.add-btn, .btn-discharge, .add-message-form button { background: var(--primary); color: white; }
+.add-btn:hover, .btn-discharge:hover, .add-message-form button:hover { background: #104e44; }
+.grid-container { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,330px),1fr)); align-items: start; gap: 18px; }
+.card { background: white; border: 1px solid var(--line); border-left: 4px solid var(--success); border-radius: 12px; padding: 22px; min-width: 0; overflow-wrap: anywhere; }
+.card-header { margin-bottom: 20px; }
+.patient-name { font: 600 25px/1.15 Georgia,serif; }
+.location, .message-badge { background: #edf3ed; border-radius: 5px; padding: 3px 8px; font-size: 13px; }
+.drug-name { font-weight: 650; font-size: 18px; }
+.dates, .message-time, .message-role { color: var(--muted); font-size: 14px; }
+.day-counter { font-weight: 700; font-size: 22px; margin-top: 18px; }
+.day-counter small { font-size: 14px; margin-left: 6px; }
+.progress-container { height: 5px; background: #edf1ec; border-radius: 6px; overflow: hidden; margin: 8px 0 20px; }
+.progress-bar { height: 100%; }
+.actions, .message-header { flex-wrap: wrap; }
+.actions { margin-top: 14px; }
+.btn-sm { font-size: 14px; }
+.messages-section { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 12px; }
+.messages-header { cursor: pointer; font-weight: 600; }
+.btn-toggle { border: 0; }
+.btn-toggle.expanded { transform: rotate(180deg); }
+.message { background: #f4f7f3; padding: 12px; border-radius: 7px; margin: 10px 0; }
+.message-content { margin: 8px 0; white-space: pre-wrap; }
+.add-message-form { display: grid; gap: 7px; margin-top: 14px; }
+.add-message-form textarea { min-height: 65px; }
+.hidden { display: none !important; }
+.no-results { padding: 24px; color: var(--muted); }
+.loading-overlay { position: fixed; inset: 0; display: grid; place-content: center; background: #fffffff0; }
+@media(max-width:620px) {
+    main { padding: 26px 16px; }
+    .mast { padding: 12px 16px; gap: 8px; }
+    .mast span { font-size: 13px; padding-left: 8px; }
+    .mast a { font-size: 12px; }
+    .card { padding: 16px; }
+    .add-panel > * { flex: 1 1 145px; }
+    header { margin-bottom: 18px; }
 }
 
