@@ -207,7 +207,10 @@ function renderTreatments(patient) {
                 <p class="dates">Início · ${formatDateBR(t.start)} · ${t.duration} dias previstos</p>
                 <p><strong>Indicação</strong><br>${escapeHTML(t.indication) || 'Ainda não registrada'}</p>
                 <div class="day-counter" style="color:${status.color}">${status.text} <small>${status.rawStatus}</small></div>
-                ${t.stoppedOn ? `<div class="treatment-stop"><p><strong>${status.rawStatus} em ${formatFullDate(t.stoppedOn)}</strong></p><p>Motivo · ${escapeHTML(t.stopReason)}</p></div>` : ''}
+                ${treatmentEvents(t).length ? `<div class="treatment-stop"><h4>Histórico do antibiótico</h4>
+                    <ol>${treatmentEvents(t).map(event => `<li><strong>${treatmentEventLabel(event.state)} em ${formatFullDate(event.date)}</strong><p>Motivo · ${escapeHTML(event.reason)}</p></li>`).join('')}</ol></div>` : ''}
+                ${treatmentEvents(t).some(event => event.state === 'active') ? '<p class="dates">Contador em dias corridos desde o início, incluindo os períodos de suspensão.</p>' : ''}
+                ${currentTab === 'active' && t.state === 'suspended' ? renderTreatmentResumeForm(patient.id, t) : ''}
                 ${currentTab === 'active' && !t.stoppedOn ? `
                     <div class="progress-container"><div class="progress-bar" style="width:${status.percent}%;background:${status.color}"></div></div>
                     <details><summary>Prorrogar</summary>
@@ -239,30 +242,55 @@ function formatFullDate(date) {
 function renderTreatmentStopForms(patientId, treatment) {
     return [['ended', 'Encerrar'], ['suspended', 'Suspender']].map(([state, label]) => `
         <details><summary>${label} antibiótico</summary>
-            <form onsubmit="event.preventDefault(); stopTreatment('${patientId}', '${treatment.id}', '${state}', this)">
-                <label>Data de ${state === 'ended' ? 'encerramento' : 'suspensão'}<input type="date" name="stopDate" required min="${treatment.start}" max="${dateBefore(0)}" value="${dateBefore(0)}"></label>
+            <form onsubmit="event.preventDefault(); recordTreatmentEvent('${patientId}', '${treatment.id}', '${state}', this)">
+                <label>Data de ${state === 'ended' ? 'encerramento' : 'suspensão'}<input type="date" name="eventDate" required min="${treatmentEvents(treatment).at(-1)?.date || treatment.start}" max="${dateBefore(0)}" value="${dateBefore(0)}"></label>
                 <label>Motivo<textarea name="reason" required maxlength="1000"></textarea></label>
                 <button>Confirmar ${state === 'ended' ? 'encerramento' : 'suspensão'}</button>
             </form>
         </details>`).join('');
 }
 
-async function stopTreatment(patientId, treatmentId, state, form) {
+function treatmentEvents(treatment) {
+    if (treatment.events) return treatment.events;
+    return treatment.stoppedOn ? [{state: treatment.state, date: treatment.stoppedOn, reason: treatment.stopReason}] : [];
+}
+
+function treatmentEventLabel(state) {
+    return {ended: 'Encerrado', suspended: 'Suspenso', active: 'Retomado'}[state];
+}
+
+function renderTreatmentResumeForm(patientId, treatment) {
+    return `<details><summary>Retomar antibiótico</summary>
+        <form onsubmit="event.preventDefault(); recordTreatmentEvent('${patientId}', '${treatment.id}', 'active', this)">
+            <label>Data da retomada<input type="date" name="eventDate" required min="${treatment.stoppedOn}" max="${dateBefore(0)}" value="${dateBefore(0)}"></label>
+            <label>Motivo da retomada<textarea name="reason" required maxlength="1000"></textarea></label>
+            <button>Confirmar retomada</button>
+        </form>
+    </details>`;
+}
+
+async function recordTreatmentEvent(patientId, treatmentId, state, form) {
     const patient = patients.find(p => p.id === patientId);
     const treatment = patient?.treatments.find(t => t.id === treatmentId);
-    if (!treatment || treatment.stoppedOn) return;
-    const stoppedOn = form.elements.stopDate.value;
-    const stopReason = form.elements.reason.value.trim();
-    const parsedDate = new Date(stoppedOn + 'T00:00:00Z');
-    if (!['ended', 'suspended'].includes(state) || !stopReason || stopReason.length > 1000 ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(stoppedOn) || !Number.isFinite(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== stoppedOn ||
-        stoppedOn < treatment.start || stoppedOn > dateBefore(0)) {
-        alert('Informe uma data válida entre o início do antibiótico e hoje, e o motivo.');
+    if (!treatment) return;
+    const resuming = state === 'active';
+    if (resuming ? treatment.state !== 'suspended' : Boolean(treatment.stoppedOn)) return;
+    const events = treatmentEvents(treatment);
+    const earliest = events.at(-1)?.date || treatment.start;
+    const date = form.elements.eventDate.value;
+    const reason = form.elements.reason.value.trim();
+    const parsedDate = new Date(date + 'T00:00:00Z');
+    if (!['ended', 'suspended', 'active'].includes(state) || !reason || reason.length > 1000 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== date || date < earliest || date > dateBefore(0)) {
+        alert('Informe uma data válida entre o último registro do antibiótico e hoje, e o motivo.');
         return;
     }
     await api.update(patientId, {
-        treatments: patient.treatments.map(t => t.id === treatmentId ? {...t, state, stoppedOn, stopReason} : t)
+        treatments: patient.treatments.map(t => t.id === treatmentId ? {
+            ...t, state, stoppedOn: resuming ? undefined : date, stopReason: resuming ? undefined : reason,
+            events: [...events, {state, date, reason}]
+        } : t)
     });
     await reload();
 }
@@ -709,11 +737,11 @@ function exportPDF() {
     const tableData = sourceArray.flatMap(p => p.treatments.map(t => [
         p.name, p.location, t.drug, t.indication || 'Ainda não registrada',
         formatDateBR(t.start), getStatusInfo(t).text, getStatusInfo(t).rawStatus,
-        t.stoppedOn ? formatFullDate(t.stoppedOn) + '\n' + t.stopReason : '',
+        treatmentEvents(t).map(event => treatmentEventLabel(event.state) + ' em ' + formatFullDate(event.date) + '\n' + event.reason).join('\n\n'),
         currentTab === 'history' ? formatFullDate(p.endDate) : ''
     ]));
     const headers = [['Paciente', 'Leito', 'Antibiótico', 'Indicação', 'Início',
-        'Progresso', 'Situação', 'Encerramento / suspensão', 'Alta']];
+        'Progresso', 'Situação', 'Histórico do antibiótico', 'Alta']];
     doc.setFontSize(8);
 
     doc.autoTable({
