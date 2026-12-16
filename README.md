@@ -12,6 +12,8 @@ Piloto de estudos em farmácia hospitalar e desenvolvimento web. O projeto explo
 2. Leia a **Indicação** e as **Pendências do plantão** no cartão. Identifique quem acompanha a próxima ação. Conclua uma pendência e confira o registro em **Concluídas**.
 3. Clique em **Dar alta** e abra **Histórico**. Confira a data de encerramento, a indicação e as pendências vinculadas ao caso. Use **Restaurar** para voltar ao painel ativo.
 
+Um paciente pode ter vários antibióticos, cada um com indicação, início, duração e contador próprios. No cadastro, use **Adicionar outro antibiótico**. No cartão de um paciente existente, use **Adicionar antibiótico**. A prorrogação altera apenas o medicamento escolhido. A alta move o paciente com todos os seus medicamentos para o histórico. O PDF apresenta uma linha por antibiótico. Cadastros anteriores com um medicamento são convertidos ao abrir o painel, preservando as pendências e mensagens.
+
 A demonstração inicia com dois casos ativos e um encerrado. Use apenas dados fictícios. As alterações sobrevivem ao recarregamento e ficam na sessão da aba. Cada endereço tem seu próprio armazenamento. A colaboração entre profissionais em dispositivos diferentes está fora do escopo desta edição.
 
 ## O que aprendemos construindo o piloto

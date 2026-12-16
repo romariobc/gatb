@@ -77,3 +77,12 @@ summary { color: var(--primary); font-weight: 650; width: fit-content; padding: 
 .handoff form, .handoff label { display: grid; gap: 6px; }
 .handoff form { gap: 10px; }
 .handoff form button { justify-self: start; }
+
+.treatment { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 14px 0; }
+.treatment h3 { margin: 0; font-size: 18px; }
+.treatment p { margin: 8px 0; }
+.treatment details { margin: 8px 0 0; }
+.treatment-fields { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; padding: 14px; min-width: 0; }
+.treatment-fields label, .treatment form label { display: grid; gap: 4px; }
+.treatment-fields button { justify-self: start; }
+#newTreatments { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }

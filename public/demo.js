@@ -18,8 +18,11 @@ function exampleCases() {
 
 function readCases() {
     const saved = sessionStorage.getItem(demoKey);
-    if (saved !== null) return JSON.parse(saved);
-    const cases = exampleCases();
+    const cases = (saved === null ? exampleCases() : JSON.parse(saved)).map(patient => {
+        if (patient.treatments) return patient;
+        const { drug, start, duration, indication, ...details } = patient;
+        return { ...details, treatments: [{ id: crypto.randomUUID(), drug, start, duration, indication: indication || '' }] };
+    });
     writeCases(cases);
     return cases;
 }

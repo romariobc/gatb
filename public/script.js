@@ -168,6 +168,80 @@ function renderMessages(patient) {
     `;
 }
 
+function treatmentFields() {
+    return `<fieldset class="treatment-fields">
+        <legend>Antibiótico</legend>
+        <label>Nome<input name="drug" required></label>
+        <label>Indicação<input name="indication"></label>
+        <label>Início<input type="date" name="start" required></label>
+        <label>Duração em dias<input type="number" name="duration" required min="1" step="1"></label>
+        <button type="button" onclick="this.closest('fieldset').remove()">Remover da inclusão</button>
+    </fieldset>`;
+}
+
+function readTreatmentFields(container) {
+    const fields = [...container.querySelectorAll('.treatment-fields')];
+    const treatments = fields.map(field => ({
+        id: crypto.randomUUID(),
+        drug: field.querySelector('[name="drug"]').value.trim(),
+        indication: field.querySelector('[name="indication"]').value.trim(),
+        start: field.querySelector('[name="start"]').value,
+        duration: Number(field.querySelector('[name="duration"]').value)
+    }));
+    if (!treatments.length || treatments.some(t => !t.drug || !t.start || !Number.isSafeInteger(t.duration) || t.duration < 1)) {
+        alert('Inclua pelo menos um antibiótico com nome, início e duração em dias inteiros positivos.');
+        return null;
+    }
+    return treatments;
+}
+
+function renderTreatments(patient) {
+    return `<section class="treatments" aria-label="Antibióticos de ${escapeHTML(patient.name)}">
+        ${patient.treatments.map(t => {
+            const status = getStatusInfo(t);
+            return `<section class="treatment" aria-label="${escapeHTML(t.drug)}">
+                <h3>${escapeHTML(t.drug)}</h3>
+                <p class="dates">Início · ${formatDateBR(t.start)} · ${t.duration} dias previstos</p>
+                <p><strong>Indicação</strong><br>${escapeHTML(t.indication) || 'Ainda não registrada'}</p>
+                ${currentTab === 'active' ? `
+                    <div class="day-counter" style="color:${status.color}">${status.text} <small>${status.rawStatus}</small></div>
+                    <div class="progress-container"><div class="progress-bar" style="width:${status.percent}%;background:${status.color}"></div></div>
+                    <details><summary>Prorrogar</summary>
+                        <form onsubmit="event.preventDefault(); renew('${patient.id}', '${t.id}', this)">
+                            <label>Dias adicionais<input name="days" type="number" min="1" step="1" required></label>
+                            <button>Confirmar prorrogação</button>
+                        </form>
+                    </details>
+                    <details><summary>Editar indicação</summary>
+                        <form onsubmit="event.preventDefault(); saveTreatmentIndication('${patient.id}', '${t.id}', this)">
+                            <label>Indicação registrada<textarea name="indication">${escapeHTML(t.indication)}</textarea></label>
+                            <button>Salvar indicação</button>
+                        </form>
+                    </details>` : ''}
+            </section>`;
+        }).join('')}
+        ${currentTab === 'active' ? `<details><summary>Adicionar antibiótico</summary>
+            <form onsubmit="event.preventDefault(); addTreatments('${patient.id}', this)">
+                ${treatmentFields()}<button>Salvar antibiótico</button>
+            </form></details>` : ''}
+    </section>`;
+}
+
+async function addTreatments(id, form) {
+    const added = readTreatmentFields(form);
+    if (!added) return;
+    const patient = patients.find(p => p.id === id);
+    await api.update(id, { treatments: [...patient.treatments, ...added] });
+    await reload();
+}
+
+async function saveTreatmentIndication(id, treatmentId, form) {
+    const patient = patients.find(p => p.id === id);
+    await api.update(id, { treatments: patient.treatments.map(t =>
+        t.id === treatmentId ? {...t, indication: form.elements.indication.value.trim()} : t) });
+    await reload();
+}
+
 function renderHandoff(patient) {
     const tasks = patient.tasks || [];
     const active = currentTab === 'active';
@@ -179,11 +253,6 @@ function renderHandoff(patient) {
             ${active ? `<button type="button" onclick="toggleTask('${patient.id}', ${index})">${done ? 'Reabrir' : 'Concluir'}</button>` : ''}</li>`;
     }).join('');
     return `<section class="handoff">
-        <h3>Indicação</h3><p>${escapeHTML(patient.indication) || 'Ainda não registrada'}</p>
-        ${active ? `<details><summary>Editar indicação</summary>
-            <form onsubmit="event.preventDefault(); saveIndication('${patient.id}', this)">
-            <label>Indicação registrada<textarea name="indication">${escapeHTML(patient.indication)}</textarea></label>
-            <button>Salvar indicação</button></form></details>` : ''}
         <h3>Pendências do plantão · ${open.length}</h3>
         ${open.length ? `<ul>${taskList(false)}</ul>` : '<p>Nenhuma pendência aberta registrada.</p>'}
         ${active ? `<details><summary>Adicionar pendência</summary>
@@ -193,11 +262,6 @@ function renderHandoff(patient) {
             <button>Salvar pendência</button></form></details>` : ''}
         ${complete.length ? `<details><summary>Concluídas · ${complete.length}</summary><ul>${taskList(true)}</ul></details>` : ''}
     </section>`;
-}
-
-async function saveIndication(id, form) {
-    await api.update(id, { indication: form.elements.indication.value.trim() });
-    await reload();
 }
 
 async function addTask(id, form) {
@@ -239,7 +303,7 @@ function render() {
 
     const filtered = sourceArray.filter(p =>
         p.name.toLowerCase().includes(searchTerm) ||
-        p.drug.toLowerCase().includes(searchTerm) ||
+        p.treatments.some(t => t.drug.toLowerCase().includes(searchTerm)) ||
         p.location.toLowerCase().includes(searchTerm)
     );
 
@@ -249,7 +313,7 @@ function render() {
     }
 
     if (currentTab === 'active') {
-        filtered.sort((a, b) => a.start.localeCompare(b.start));
+        filtered.sort((a, b) => a.treatments[0].start.localeCompare(b.treatments[0].start));
     } else {
         filtered.sort((a, b) => (b.endDate || '').localeCompare(a.endDate || ''));
     }
@@ -257,25 +321,16 @@ function render() {
     filtered.forEach(p => {
         let cardHTML = '';
         if (currentTab === 'active') {
-            const status = getStatusInfo(p);
             cardHTML = `
-                <div class="card" style="border-left-color: ${status.color}">
+                <div class="card">
                     <div class="card-header">
                         <span class="patient-name">${escapeHTML(p.name)}</span>
                         <span class="location">Leito ${escapeHTML(p.location)}</span>
                     </div>
-                    <div class="antibiotic-info">
-                        <div class="drug-name">${escapeHTML(p.drug)}</div>
-                        <div class="dates">Início: ${formatDateBR(p.start)}</div>
-                    </div>
-                    <div class="day-counter" style="color: ${status.color}">${status.text} <small>${status.rawStatus}</small></div>
-                    <div class="progress-container">
-                        <div class="progress-bar" style="width: ${status.percent}%; background-color: ${status.color}"></div>
-                    </div>
+                    ${renderTreatments(p)}
                     ${renderHandoff(p)}
                     <div class="actions">
                         <button class="btn-sm btn-move" onclick="moveBed('${p.id}')">Mover leito</button>
-                        <button class="btn-sm btn-renew" onclick="renew('${p.id}')">Prorrogar</button>
                         <button class="btn-sm btn-discharge" onclick="discharge('${p.id}')">Dar alta</button>
                     </div>
                     ${renderMessages(p)}
@@ -287,13 +342,8 @@ function render() {
                         <span class="patient-name">${escapeHTML(p.name)}</span>
                         <span class="location">Leito ${escapeHTML(p.location)}</span>
                     </div>
-                    <div class="antibiotic-info">
-                        <div class="drug-name">${escapeHTML(p.drug)}</div>
-                        <div class="dates">
-                            Início: ${formatDateBR(p.start)}<br>
-                            <strong>Finalizado em: ${formatDateBR(p.endDate)}</strong>
-                        </div>
-                    </div>
+                    <p class="dates">Finalizado em ${formatDateBR(p.endDate)}</p>
+                    ${renderTreatments(p)}
                     ${renderHandoff(p)}
                     <div class="actions">
                         <button class="btn-sm btn-restore" onclick="restore('${p.id}')">Restaurar</button>
@@ -329,35 +379,13 @@ function toggleMessages(patientId) {
 async function addCard() {
     const name = document.getElementById('pName').value;
     const loc = document.getElementById('pLoc').value;
-    const drug = document.getElementById('pDrug').value;
-    const start = document.getElementById('pStart').value;
-    const dur = parseInt(document.getElementById('pDuration').value);
-
-    if (name.trim() && loc.trim() && drug.trim() && start && Number.isInteger(dur) && dur > 0) {
-        setLoading(true);
-
-        const newPatient = {
-
-            name, location: loc, drug, start, duration: dur,
-            indication: document.getElementById('pIndication').value.trim(), tasks: []
-        };
-
-        // Salvar na API
-        await api.create(newPatient);
-
-        // Limpar campos
-        document.getElementById('pName').value = '';
-        document.getElementById('pLoc').value = '';
-        document.getElementById('pDrug').value = '';
-        document.getElementById('pIndication').value = '';
-        document.getElementById('pStart').value = '';
-        document.getElementById('pDuration').value = '';
-
-        // Recarregar
-        await reload();
-    } else {
-        alert("Preencha todos os campos");
-    }
+    const treatments = readTreatmentFields(document.getElementById('newTreatments'));
+    if (!name.trim() || !loc.trim() || !treatments) return;
+    await api.create({ name: name.trim(), location: loc.trim(), treatments, tasks: [] });
+    document.getElementById('pName').value = '';
+    document.getElementById('pLoc').value = '';
+    document.getElementById('newTreatments').innerHTML = treatmentFields();
+    await reload();
 }
 
 async function discharge(id) {
@@ -407,18 +435,18 @@ async function moveBed(id) {
     }
 }
 
-async function renew(id) {
+async function renew(id, treatmentId, form) {
     const p = patients.find(x => x.id === id);
-    const moreDays = prompt(`Adicionar quantos dias?`, "3");
-    if (moreDays === null) return;
-    if (!/^[1-9]\d*$/.test(moreDays) || !Number.isSafeInteger(p.duration + Number(moreDays))) {
+    const treatment = p.treatments.find(t => t.id === treatmentId);
+    const moreDays = form.elements.days.value;
+    if (!/^[1-9]\d*$/.test(moreDays) || !Number.isSafeInteger(treatment.duration + Number(moreDays))) {
         alert("Informe um número inteiro positivo.");
         return;
     }
     {
         setLoading(true);
-        const newDuration = p.duration + parseInt(moreDays);
-        await api.update(id, { duration: newDuration });
+        const newDuration = treatment.duration + Number(moreDays);
+        await api.update(id, { treatments: p.treatments.map(t => t.id === treatmentId ? {...t, duration: newDuration} : t) });
         await reload();
     }
 }
@@ -544,7 +572,7 @@ function escapeHTML(text) {
     if (!text) return '';
     const div = document.createElement('div');
     div.textContent = text;
-    return div.innerHTML;
+    return div.innerHTML.replaceAll('"', '&quot;').replaceAll("'", "&#39;");
 }
 
 /**
@@ -637,18 +665,12 @@ function exportPDF() {
     doc.setFontSize(10);
     doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')}`, 14, 28);
 
-    const tableData = sourceArray.map(p => {
-        if (currentTab === 'active') {
-            const s = getStatusInfo(p);
-            return [p.name, p.location, p.drug, formatDateBR(p.start), s.text, s.rawStatus];
-        } else {
-            return [p.name, p.location, p.drug, formatDateBR(p.start), formatDateBR(p.endDate), "Concluído"];
-        }
-    });
-
-    const headers = currentTab === 'active'
-        ? [['Paciente', 'Local', 'ATB', 'Início', 'Progresso', 'Status']]
-        : [['Paciente', 'Local', 'ATB', 'Início', 'Fim', 'Status']];
+    const tableData = sourceArray.flatMap(p => p.treatments.map(t => [
+        p.name, p.location, t.drug, t.indication || 'Ainda não registrada',
+        formatDateBR(t.start), currentTab === 'active' ? getStatusInfo(t).text : formatDateBR(p.endDate)
+    ]));
+    const headers = [['Paciente', 'Leito', 'Antibiótico', 'Indicação', 'Início',
+        currentTab === 'active' ? 'Progresso' : 'Alta']];
 
     doc.autoTable({
         head: headers,
@@ -664,4 +686,5 @@ function exportPDF() {
 // ========================================
 // START
 // ========================================
+document.getElementById('newTreatments').innerHTML = treatmentFields();
 loadData();
