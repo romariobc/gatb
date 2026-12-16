@@ -44,35 +44,48 @@ async function reload() {
 // LÓGICA PRINCIPAL (Mantida similar, mas chamando API)
 // ========================================
 
-function getStatusInfo(p) {
-    // Mesma lógica anterior
-    const today = p.stoppedOn ? new Date(p.stoppedOn + 'T00:00:00') : new Date();
-    today.setHours(0, 0, 0, 0);
-    const startDate = new Date(p.start + 'T00:00:00');
+function calendarDay(date) {
+    return Date.parse(date + 'T00:00:00Z') / 86400000;
+}
 
-    const diffTime = today - startDate;
-    const diffDays = Math.max(0, Math.round(diffTime / 86400000) + 1);
+function getStatusInfo(treatment, referenceDate = dateBefore(0)) {
+    const start = calendarDay(treatment.start);
+    const end = calendarDay(treatment.state === 'ended' ? treatment.stoppedOn : referenceDate);
+    const lastDay = Math.min(end, calendarDay(referenceDate));
+    const elapsedDays = Math.max(0, lastDay - start + 1);
+    const exclusiveEnd = lastDay + 1;
+    let suspendedSince = null;
+    let suspendedDays = 0;
 
-    let text = `D${diffDays} / D${p.duration}`;
+    for (const event of treatmentEvents(treatment)) {
+        const day = Math.max(start, calendarDay(event.date));
+        if (day > lastDay) break;
+        if (event.state === 'suspended' && suspendedSince === null) suspendedSince = day;
+        if (event.state === 'active' && suspendedSince !== null) {
+            suspendedDays += day - suspendedSince;
+            suspendedSince = null;
+        }
+    }
+    if (suspendedSince !== null) suspendedDays += exclusiveEnd - suspendedSince;
+    const effectiveDays = Math.max(0, elapsedDays - suspendedDays);
     let color = 'var(--success)';
     let rawStatus = 'Em curso';
 
-    if (p.state === 'ended' || p.state === 'suspended') {
-        rawStatus = p.state === 'ended' ? 'Encerrado' : 'Suspenso';
+    if (treatment.state === 'ended' || treatment.state === 'suspended') {
+        rawStatus = treatment.state === 'ended' ? 'Encerrado' : 'Suspenso';
         color = 'var(--muted)';
-    } else if (!diffDays) {
-        text = rawStatus = 'Programado';
-    } else if (diffDays > p.duration) {
+    } else if (!elapsedDays) {
+        rawStatus = 'Programado';
+    } else if (effectiveDays > treatment.duration) {
         color = 'var(--danger)';
-        text = `VENCIDO (+${diffDays - p.duration})`;
         rawStatus = 'Vencido';
-    } else if (diffDays >= p.duration - 1) {
+    } else if (effectiveDays >= treatment.duration - 1) {
         color = 'var(--warning)';
         rawStatus = 'Reavaliar';
     }
 
-    const percent = Math.min((diffDays / p.duration) * 100, 100);
-    return { diffDays, text, color, percent, rawStatus, startDate };
+    const percent = Math.min((effectiveDays / treatment.duration) * 100, 100);
+    return { effectiveDays, elapsedDays, suspendedDays, text: `D${effectiveDays} / D${treatment.duration}`, color, percent, rawStatus };
 }
 
 // ========================================
@@ -201,15 +214,16 @@ function readTreatmentFields(container) {
 function renderTreatments(patient) {
     return `<section class="treatments" aria-label="Antibióticos de ${escapeHTML(patient.name)}">
         ${patient.treatments.map(t => {
-            const status = getStatusInfo(t);
+            const status = getStatusInfo(t, patient.endDate || dateBefore(0));
             return `<section class="treatment" aria-label="${escapeHTML(t.drug)}">
                 <h3>${escapeHTML(t.drug)}</h3>
                 <p class="dates">Início · ${formatDateBR(t.start)} · ${t.duration} dias previstos</p>
                 <p><strong>Indicação</strong><br>${escapeHTML(t.indication) || 'Ainda não registrada'}</p>
-                <div class="day-counter" style="color:${status.color}">${status.text} <small>${status.rawStatus}</small></div>
+                <div class="day-counter" style="color:${status.color}"><span>Dias efetivos</span> ${status.text} <small>${status.rawStatus}</small></div>
+                <p class="dates">Dias corridos desde o início · ${status.elapsedDays} · Dias de suspensão · ${status.suspendedDays}</p>
                 ${treatmentEvents(t).length ? `<div class="treatment-stop"><h4>Histórico do antibiótico</h4>
                     <ol>${treatmentEvents(t).map(event => `<li><strong>${treatmentEventLabel(event.state)} em ${formatFullDate(event.date)}</strong><p>Motivo · ${escapeHTML(event.reason)}</p></li>`).join('')}</ol></div>` : ''}
-                ${treatmentEvents(t).some(event => event.state === 'active') ? '<p class="dates">Contador em dias corridos desde o início, incluindo os períodos de suspensão.</p>' : ''}
+                ${treatmentEvents(t).length ? '<p class="dates">A suspensão desconta a partir da data registrada. A data da retomada volta a contar.</p>' : ''}
                 ${currentTab === 'active' && t.state === 'suspended' ? renderTreatmentResumeForm(patient.id, t) : ''}
                 ${currentTab === 'active' && !t.stoppedOn ? `
                     <div class="progress-container"><div class="progress-bar" style="width:${status.percent}%;background:${status.color}"></div></div>
@@ -736,19 +750,24 @@ function exportPDF() {
 
     const tableData = sourceArray.flatMap(p => p.treatments.map(t => [
         p.name, p.location, t.drug, t.indication || 'Ainda não registrada',
-        formatDateBR(t.start), getStatusInfo(t).text, getStatusInfo(t).rawStatus,
+        formatDateBR(t.start), getStatusInfo(t, p.endDate || dateBefore(0)).text,
+        getStatusInfo(t, p.endDate || dateBefore(0)).elapsedDays,
+        getStatusInfo(t, p.endDate || dateBefore(0)).suspendedDays,
+        getStatusInfo(t, p.endDate || dateBefore(0)).rawStatus,
         treatmentEvents(t).map(event => treatmentEventLabel(event.state) + ' em ' + formatFullDate(event.date) + '\n' + event.reason).join('\n\n'),
         currentTab === 'history' ? formatFullDate(p.endDate) : ''
     ]));
     const headers = [['Paciente', 'Leito', 'Antibiótico', 'Indicação', 'Início',
-        'Progresso', 'Situação', 'Histórico do antibiótico', 'Alta']];
+        'Dias efetivos / previstos', 'Dias corridos', 'Dias suspensos', 'Situação', 'Histórico do antibiótico', 'Alta']];
     doc.setFontSize(8);
+    doc.text('Contagem por data: desconta o dia da suspensão e inclui o dia da retomada. O início e o encerramento entram na contagem.', 14, 34);
 
     doc.autoTable({
         head: headers,
         body: tableData,
-        startY: 35,
+        startY: 39,
         theme: 'grid',
+        styles: { fontSize: 8, cellPadding: 2 },
         headStyles: { fillColor: currentTab === 'active' ? [0, 123, 255] : [108, 117, 125] }
     });
 
