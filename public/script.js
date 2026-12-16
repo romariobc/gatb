@@ -1,6 +1,7 @@
 let currentTab = 'active';
 let patients = [];
 let history = [];
+let expandedPatientId = null;
 
 function setLoading(isLoading) {
     const overlay = document.getElementById('loadingOverlay');
@@ -84,8 +85,11 @@ function getStatusInfo(treatment, referenceDate = dateBefore(0)) {
         rawStatus = 'Reavaliar';
     }
 
+    const remainingDays = Math.max(0, treatment.duration - effectiveDays);
+    const expectedEnd = treatment.state === 'suspended' || treatment.state === 'ended' ? null :
+        new Date((start + treatment.duration - 1 + suspendedDays) * 86400000).toISOString().slice(0, 10);
     const percent = Math.min((effectiveDays / treatment.duration) * 100, 100);
-    return { effectiveDays, elapsedDays, suspendedDays, text: `D${effectiveDays} / D${treatment.duration}`, color, percent, rawStatus };
+    return { effectiveDays, elapsedDays, suspendedDays, remainingDays, expectedEnd, text: `D${effectiveDays} / D${treatment.duration}`, color, percent, rawStatus };
 }
 
 // ========================================
@@ -211,12 +215,57 @@ function readTreatmentFields(container) {
     return treatments;
 }
 
+function treatmentPlan(treatment, status, discharged = false) {
+    if (treatment.state === 'ended') return 'Encerrado em ' + formatFullDate(treatment.stoppedOn);
+    if (discharged) return 'Paciente com alta';
+    if (treatment.state === 'suspended') return 'Previsão aguarda retomada';
+    return 'Término previsto em ' + formatFullDate(status.expectedEnd);
+}
+
+function togglePatient(id) {
+    const previous = expandedPatientId;
+    expandedPatientId = previous === id ? null : id;
+    for (const patientId of new Set([previous, id])) {
+        const card = document.getElementById('patient-' + patientId);
+        if (!card) continue;
+        const expanded = expandedPatientId === patientId;
+        card.classList.toggle('expanded', expanded);
+        card.querySelector('.patient-details').classList.toggle('hidden', !expanded);
+        card.querySelector('.patient-toggle').setAttribute('aria-expanded', String(expanded));
+    }
+}
+
+function remainingDaysLabel(treatment, status, discharged = false) {
+    const days = status.remainingDays === 1 ? '1 dia efetivo' : status.remainingDays + ' dias efetivos';
+    if (treatment.state === 'ended' || discharged) return 'Saldo na finalização · ' + days;
+    return (status.remainingDays === 1 ? 'Falta ' : 'Faltam ') + days;
+}
+
+function renderPatientSummary(patient) {
+    const openTasks = (patient.tasks || []).filter(task => !task.done).length;
+    return `<button type="button" class="patient-toggle" aria-expanded="${expandedPatientId === patient.id}"
+        aria-controls="patient-details-${patient.id}" onclick="togglePatient('${patient.id}')">
+        <span class="card-header"><span class="patient-name">${escapeHTML(patient.name)}</span><span class="location">Leito ${escapeHTML(patient.location)}</span></span>
+        <span class="patient-counts">${patient.treatments.length} ${patient.treatments.length === 1 ? 'antibiótico' : 'antibióticos'} · ${openTasks} ${openTasks === 1 ? 'pendência' : 'pendências'}</span>
+        <span class="patient-preview">${patient.treatments.slice(0, 2).map(t => {
+            const status = getStatusInfo(t, patient.endDate || dateBefore(0));
+            return `<span><strong>${escapeHTML(t.drug)}</strong><span>${status.rawStatus} · ${remainingDaysLabel(t, status, Boolean(patient.endDate))}</span><span>${treatmentPlan(t, status, Boolean(patient.endDate))}</span></span>`;
+        }).join('')}</span>
+        <span class="patient-more">${patient.treatments.length > 2 ? '+' + (patient.treatments.length - 2) + ' medicamento(s) · ' : ''}<span class="expand-label">Ver acompanhamento</span></span>
+    </button>`;
+}
+
 function renderTreatments(patient) {
     return `<section class="treatments" aria-label="Antibióticos de ${escapeHTML(patient.name)}">
         ${patient.treatments.map(t => {
             const status = getStatusInfo(t, patient.endDate || dateBefore(0));
-            return `<section class="treatment" aria-label="${escapeHTML(t.drug)}">
-                <h3>${escapeHTML(t.drug)}</h3>
+            return `<details class="treatment" aria-label="${escapeHTML(t.drug)}">
+                <summary><strong>${escapeHTML(t.drug)}</strong>
+                    <span>${status.rawStatus} · ${remainingDaysLabel(t, status, Boolean(patient.endDate))}</span>
+                    <span>${treatmentPlan(t, status, Boolean(patient.endDate))}</span>
+                    <small>Detalhes do antibiótico</small>
+                </summary>
+                <div class="treatment-body">
                 <p class="dates">Início · ${formatDateBR(t.start)} · ${t.duration} dias previstos</p>
                 <p><strong>Indicação</strong><br>${escapeHTML(t.indication) || 'Ainda não registrada'}</p>
                 <div class="day-counter" style="color:${status.color}"><span>Dias efetivos</span> ${status.text} <small>${status.rawStatus}</small></div>
@@ -240,7 +289,7 @@ function renderTreatments(patient) {
                             <button>Salvar indicação</button>
                         </form>
                     </details>` : ''}
-            </section>`;
+            </div></details>`;
         }).join('')}
         ${currentTab === 'active' ? `<details><summary>Adicionar antibiótico</summary>
             <form onsubmit="event.preventDefault(); addTreatments('${patient.id}', this)">
@@ -400,42 +449,24 @@ function render() {
         filtered.sort((a, b) => (b.endDate || '').localeCompare(a.endDate || ''));
     }
 
-    filtered.forEach(p => {
-        let cardHTML = '';
-        if (currentTab === 'active') {
-            cardHTML = `
-                <div class="card">
-                    <div class="card-header">
-                        <span class="patient-name">${escapeHTML(p.name)}</span>
-                        <span class="location">Leito ${escapeHTML(p.location)}</span>
-                    </div>
-                    ${renderTreatments(p)}
-                    ${renderHandoff(p)}
-                    <div class="actions">
+    grid.innerHTML = filtered.map(p => `
+        <article class="card ${expandedPatientId === p.id ? 'expanded' : ''}" id="patient-${p.id}">
+            ${renderPatientSummary(p)}
+            <div class="patient-details ${expandedPatientId === p.id ? '' : 'hidden'}" id="patient-details-${p.id}">
+                ${currentTab === 'history' ? `<p class="dates">Alta em ${formatFullDate(p.endDate)}</p>` : ''}
+                ${renderTreatments(p)}
+                ${renderHandoff(p)}
+                <div class="actions">
+                    ${currentTab === 'active' ? `
                         <button class="btn-sm btn-move" onclick="moveBed('${p.id}')">Mover leito</button>
-                        <button class="btn-sm btn-discharge" onclick="discharge('${p.id}')">Dar alta</button>
-                    </div>
-                    ${renderMessages(p)}
-                </div>`;
-        } else {
-            cardHTML = `
-                <div class="card history-card">
-                    <div class="card-header">
-                        <span class="patient-name">${escapeHTML(p.name)}</span>
-                        <span class="location">Leito ${escapeHTML(p.location)}</span>
-                    </div>
-                    <p class="dates">Finalizado em ${formatDateBR(p.endDate)}</p>
-                    ${renderTreatments(p)}
-                    ${renderHandoff(p)}
-                    <div class="actions">
+                        <button class="btn-sm btn-discharge" onclick="discharge('${p.id}')">Dar alta</button>` : `
                         <button class="btn-sm btn-restore" onclick="restore('${p.id}')">Restaurar</button>
-                        <button class="btn-sm btn-delete" onclick="deletePermanent('${p.id}')">Excluir</button>
-                    </div>
-                    ${renderMessages(p)}
-                </div>`;
-        }
-        grid.innerHTML += cardHTML;
-    });
+                        <button class="btn-sm btn-delete" onclick="deletePermanent('${p.id}')">Excluir</button>`}
+                </div>
+                ${renderMessages(p)}
+            </div>
+        </article>`).join('');
+
 }
 
 /**
@@ -613,6 +644,7 @@ async function addMessage(patientId) {
         await reload();
 
         // 10. Expandir timeline e scroll até nova mensagem
+        if (expandedPatientId !== patientId) togglePatient(patientId);
         const timeline = document.getElementById(`messages-${patientId}`);
         const header = timeline.previousElementSibling;
         const btn = header.querySelector('.btn-toggle');
@@ -753,12 +785,14 @@ function exportPDF() {
         formatDateBR(t.start), getStatusInfo(t, p.endDate || dateBefore(0)).text,
         getStatusInfo(t, p.endDate || dateBefore(0)).elapsedDays,
         getStatusInfo(t, p.endDate || dateBefore(0)).suspendedDays,
+        getStatusInfo(t, p.endDate || dateBefore(0)).remainingDays,
+        treatmentPlan(t, getStatusInfo(t, p.endDate || dateBefore(0)), Boolean(p.endDate)),
         getStatusInfo(t, p.endDate || dateBefore(0)).rawStatus,
         treatmentEvents(t).map(event => treatmentEventLabel(event.state) + ' em ' + formatFullDate(event.date) + '\n' + event.reason).join('\n\n'),
         currentTab === 'history' ? formatFullDate(p.endDate) : ''
     ]));
     const headers = [['Paciente', 'Leito', 'Antibiótico', 'Indicação', 'Início',
-        'Dias efetivos / previstos', 'Dias corridos', 'Dias suspensos', 'Situação', 'Histórico do antibiótico', 'Alta']];
+        'Dias efetivos / previstos', 'Dias corridos', 'Dias suspensos', 'Efetivos restantes', 'Previsão / encerramento', 'Situação', 'Histórico do antibiótico', 'Alta']];
     doc.setFontSize(8);
     doc.text('Contagem por data: desconta o dia da suspensão e inclui o dia da retomada. O início e o encerramento entram na contagem.', 14, 34);
 

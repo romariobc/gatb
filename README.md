@@ -4,11 +4,15 @@ Piloto de estudos em farmácia hospitalar e desenvolvimento web. O projeto explo
 
 [Abrir demonstração na Vercel](https://gatb-piloto.vercel.app) · [Abrir na Cloudflare](https://gatb-piloto.romariobc.workers.dev)
 
-![Painel com dois tratamentos em curso, leito, antimicrobiano, dia do ciclo e mensagens](docs/painel.jpg)
+![Cartões recolhidos com dias efetivos restantes e previsão de término](docs/painel.jpg)
+
+Os cartões começam recolhidos, com altura uniforme, identificação, medicamentos e quantidade de pendências. Abra **Ver acompanhamento** para consultar um paciente por vez e expanda o antibiótico desejado para acessar seus registros e ações.
+
+Cada medicamento mostra os dias efetivos restantes e a data de término prevista. A previsão soma os dias de suspensão já registrados ao calendário inicial e supõe continuidade após a retomada. Durante uma suspensão aberta, a previsão aguarda a retomada. Medicamentos encerrados mostram a data de encerramento, e pacientes com alta mostram essa situação. Chegar a zero dias restantes mantém o registro aberto até o encerramento ser registrado pela equipe.
 
 ## Experimente uma passagem de plantão
 
-1. Localize o **Caso Aurora**, no leito 104. Na primeira visita ele aparece no terceiro dia de um ciclo fictício de sete dias.
+1. Localize o **Caso Aurora**, no leito 104, e abra **Ver acompanhamento**. Expanda o antibiótico para consultar a indicação e os registros. Na primeira visita ele aparece no terceiro dia de um ciclo fictício de sete dias.
 2. Leia a **Indicação** e as **Pendências do plantão** no cartão. Identifique quem acompanha a próxima ação. Conclua uma pendência e confira o registro em **Concluídas**.
 3. Clique em **Dar alta** e abra **Histórico**. Confira a data de encerramento, a indicação e as pendências vinculadas ao caso. Use **Restaurar** para voltar ao painel ativo.
 

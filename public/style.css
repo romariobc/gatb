@@ -88,3 +88,29 @@ summary { color: var(--primary); font-weight: 650; width: fit-content; padding: 
 #newTreatments { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
 .treatment-stop { border-left: 3px solid var(--muted); padding: 4px 12px; margin-top: 12px; background: #f4f7f3; }
 .treatment textarea { width: 100%; min-height: 75px; }
+.card { padding: 0; }
+.patient-toggle { display: block; width: 100%; height: 300px; padding: 20px; border: 0; background: transparent; text-align: left; color: var(--ink); overflow: hidden; }
+.patient-toggle:hover { background: #edf5ee; }
+.patient-toggle .card-header { margin-bottom: 8px; }
+.patient-toggle .patient-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.patient-toggle .location { flex-shrink: 0; }
+.patient-counts, .patient-more { display: block; color: var(--muted); font-size: 14px; }
+.patient-preview { display: grid; grid-template-rows: repeat(2, 74px); margin: 12px 0; }
+.patient-preview > span > strong, .patient-preview > span > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.patient-preview > span > span { font-size: 13px; color: var(--muted); }
+.patient-more { margin-top: 8px; }
+.patient-details { padding: 0 20px 20px; }
+.card.expanded { grid-column: 1 / -1; }
+.card.expanded .patient-toggle { height: auto; min-height: 100px; }
+.card.expanded .patient-preview, .card.expanded .patient-more { display: none; }
+.card.expanded .patient-counts::after { content: ' · Recolher acompanhamento'; }
+.treatment > summary { display: block; width: 100%; padding: 2px; }
+.treatment > summary strong { font-size: 18px; }
+.treatment > summary span { display: block; font-size: 14px; font-weight: 500; margin-top: 4px; }
+.treatment > summary small { display: block; color: var(--muted); font-weight: 400; margin-top: 6px; }
+.treatment-body { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.treatment-body .day-counter { margin-top: 12px; }
+@media(max-width:620px) {
+    .patient-toggle { padding: 16px; }
+    .patient-details { padding: 0 16px 16px; }
+}
