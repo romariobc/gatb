@@ -456,38 +456,38 @@ function updateSearch() {
     render();
 }
 
+function getDisplayedPatients() {
+    const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
+    const source = currentTab === 'active' ? patients : history;
+    return source.filter(patient =>
+        patientMatchesFilter(patient, patientFilter) && (
+            patient.name.toLowerCase().includes(searchTerm) ||
+            patient.location.toLowerCase().includes(searchTerm) ||
+            patient.treatments.some(treatment => treatment.drug.toLowerCase().includes(searchTerm))
+        )
+    ).sort((a, b) => currentTab === 'active'
+        ? a.treatments[0].start.localeCompare(b.treatments[0].start)
+        : (b.endDate || '').localeCompare(a.endDate || ''));
+}
+
 function render() {
     const grid = document.getElementById('cardGrid');
     document.getElementById('tabActive').textContent = 'Em curso · ' + patients.length;
     document.getElementById('tabHistory').textContent = 'Histórico · ' + history.length;
-    const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
     document.querySelectorAll('[data-filter]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.filter === patientFilter));
     });
     document.getElementById('filterHint').classList.toggle('hidden', patientFilter !== 'ending');
     grid.innerHTML = '';
 
-    let sourceArray = currentTab === 'active' ? patients : history;
-
-    const filtered = sourceArray.filter(p =>
-        patientMatchesFilter(p, patientFilter) && (
-            p.name.toLowerCase().includes(searchTerm) ||
-            p.treatments.some(t => t.drug.toLowerCase().includes(searchTerm)) ||
-            p.location.toLowerCase().includes(searchTerm)
-        )
-    );
+    const filtered = getDisplayedPatients();
+    document.querySelector('.btn-export').disabled = filtered.length === 0;
     document.getElementById('resultCount').textContent = filtered.length +
         (filtered.length === 1 ? ' paciente encontrado' : ' pacientes encontrados');
 
     if (filtered.length === 0) {
         grid.innerHTML = `<div class="no-results">Nenhum paciente corresponde à busca e ao filtro nesta aba.</div>`;
         return;
-    }
-
-    if (currentTab === 'active') {
-        filtered.sort((a, b) => a.treatments[0].start.localeCompare(b.treatments[0].start));
-    } else {
-        filtered.sort((a, b) => (b.endDate || '').localeCompare(a.endDate || ''));
     }
 
     grid.innerHTML = filtered.map(p => `
@@ -810,28 +810,30 @@ function prefillMessageForms() {
 }
 
 function exportPDF() {
-    // ... Mantido igual ...
+    const displayedPatients = getDisplayedPatients();
+    if (displayedPatients.length === 0) {
+        alert('Nenhum paciente corresponde à busca e ao filtro para exportar.');
+        return;
+    }
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'landscape' });
     const title = currentTab === 'active' ? "Relatório: Em Curso (Ativos)" : "Relatório: Histórico de Altas";
-    const sourceArray = currentTab === 'active' ? patients : history;
-
     doc.setFontSize(16);
     doc.text(title, 14, 20);
     doc.setFontSize(10);
-    doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')}`, 14, 28);
+    doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')} · Pacientes exibidos: ${displayedPatients.length}`, 14, 28);
 
-    const tableData = sourceArray.flatMap(p => p.treatments.map(t => [
-        p.name, p.location, t.drug, t.indication || 'Ainda não registrada',
-        formatDateBR(t.start), getStatusInfo(t, p.endDate || dateBefore(0)).text,
-        getStatusInfo(t, p.endDate || dateBefore(0)).elapsedDays,
-        getStatusInfo(t, p.endDate || dateBefore(0)).suspendedDays,
-        getStatusInfo(t, p.endDate || dateBefore(0)).remainingDays,
-        treatmentPlan(t, getStatusInfo(t, p.endDate || dateBefore(0)), Boolean(p.endDate)),
-        getStatusInfo(t, p.endDate || dateBefore(0)).rawStatus,
-        treatmentEvents(t).map(event => treatmentEventLabel(event.state) + ' em ' + formatFullDate(event.date) + '\n' + event.reason).join('\n\n'),
-        currentTab === 'history' ? formatFullDate(p.endDate) : ''
-    ]));
+    const tableData = displayedPatients.flatMap(patient => patient.treatments.map(treatment => {
+        const status = getStatusInfo(treatment, patient.endDate || dateBefore(0));
+        return [
+            patient.name, patient.location, treatment.drug, treatment.indication || 'Ainda não registrada',
+            formatDateBR(treatment.start), status.text, status.elapsedDays, status.suspendedDays,
+            status.remainingDays, treatmentPlan(treatment, status, Boolean(patient.endDate)), status.rawStatus,
+            treatmentEvents(treatment).map(event => treatmentEventLabel(event.state) + ' em ' +
+                formatFullDate(event.date) + '\n' + event.reason).join('\n\n'),
+            currentTab === 'history' ? formatFullDate(patient.endDate) : ''
+        ];
+    }));
     const headers = [['Paciente', 'Leito', 'Antibiótico', 'Indicação', 'Início',
         'Dias efetivos / previstos', 'Dias corridos', 'Dias suspensos', 'Efetivos restantes', 'Previsão / encerramento', 'Situação', 'Histórico do antibiótico', 'Alta']];
     doc.setFontSize(8);

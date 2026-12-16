@@ -120,3 +120,4 @@ summary { color: var(--primary); font-weight: 650; width: fit-content; padding: 
 .filter-options button[aria-pressed="true"] { background: var(--primary); color: white; border-color: var(--primary); }
 #filterHint { margin: 8px 0; }
 #resultCount { margin: 12px 0; }
+.btn-export:disabled { opacity: .55; cursor: default; }
