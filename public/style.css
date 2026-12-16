@@ -86,3 +86,5 @@ summary { color: var(--primary); font-weight: 650; width: fit-content; padding: 
 .treatment-fields label, .treatment form label { display: grid; gap: 4px; }
 .treatment-fields button { justify-self: start; }
 #newTreatments { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.treatment-stop { border-left: 3px solid var(--muted); padding: 4px 12px; margin-top: 12px; background: #f4f7f3; }
+.treatment textarea { width: 100%; min-height: 75px; }

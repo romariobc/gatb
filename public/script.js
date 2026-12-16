@@ -46,7 +46,7 @@ async function reload() {
 
 function getStatusInfo(p) {
     // Mesma lógica anterior
-    const today = new Date();
+    const today = p.stoppedOn ? new Date(p.stoppedOn + 'T00:00:00') : new Date();
     today.setHours(0, 0, 0, 0);
     const startDate = new Date(p.start + 'T00:00:00');
 
@@ -57,7 +57,10 @@ function getStatusInfo(p) {
     let color = 'var(--success)';
     let rawStatus = 'Em curso';
 
-    if (!diffDays) {
+    if (p.state === 'ended' || p.state === 'suspended') {
+        rawStatus = p.state === 'ended' ? 'Encerrado' : 'Suspenso';
+        color = 'var(--muted)';
+    } else if (!diffDays) {
         text = rawStatus = 'Programado';
     } else if (diffDays > p.duration) {
         color = 'var(--danger)';
@@ -203,8 +206,9 @@ function renderTreatments(patient) {
                 <h3>${escapeHTML(t.drug)}</h3>
                 <p class="dates">Início · ${formatDateBR(t.start)} · ${t.duration} dias previstos</p>
                 <p><strong>Indicação</strong><br>${escapeHTML(t.indication) || 'Ainda não registrada'}</p>
-                ${currentTab === 'active' ? `
-                    <div class="day-counter" style="color:${status.color}">${status.text} <small>${status.rawStatus}</small></div>
+                <div class="day-counter" style="color:${status.color}">${status.text} <small>${status.rawStatus}</small></div>
+                ${t.stoppedOn ? `<div class="treatment-stop"><p><strong>${status.rawStatus} em ${formatFullDate(t.stoppedOn)}</strong></p><p>Motivo · ${escapeHTML(t.stopReason)}</p></div>` : ''}
+                ${currentTab === 'active' && !t.stoppedOn ? `
                     <div class="progress-container"><div class="progress-bar" style="width:${status.percent}%;background:${status.color}"></div></div>
                     <details><summary>Prorrogar</summary>
                         <form onsubmit="event.preventDefault(); renew('${patient.id}', '${t.id}', this)">
@@ -212,6 +216,7 @@ function renderTreatments(patient) {
                             <button>Confirmar prorrogação</button>
                         </form>
                     </details>
+                    ${renderTreatmentStopForms(patient.id, t)}
                     <details><summary>Editar indicação</summary>
                         <form onsubmit="event.preventDefault(); saveTreatmentIndication('${patient.id}', '${t.id}', this)">
                             <label>Indicação registrada<textarea name="indication">${escapeHTML(t.indication)}</textarea></label>
@@ -225,6 +230,41 @@ function renderTreatments(patient) {
                 ${treatmentFields()}<button>Salvar antibiótico</button>
             </form></details>` : ''}
     </section>`;
+}
+
+function formatFullDate(date) {
+    return date.split('-').reverse().join('/');
+}
+
+function renderTreatmentStopForms(patientId, treatment) {
+    return [['ended', 'Encerrar'], ['suspended', 'Suspender']].map(([state, label]) => `
+        <details><summary>${label} antibiótico</summary>
+            <form onsubmit="event.preventDefault(); stopTreatment('${patientId}', '${treatment.id}', '${state}', this)">
+                <label>Data de ${state === 'ended' ? 'encerramento' : 'suspensão'}<input type="date" name="stopDate" required min="${treatment.start}" max="${dateBefore(0)}" value="${dateBefore(0)}"></label>
+                <label>Motivo<textarea name="reason" required maxlength="1000"></textarea></label>
+                <button>Confirmar ${state === 'ended' ? 'encerramento' : 'suspensão'}</button>
+            </form>
+        </details>`).join('');
+}
+
+async function stopTreatment(patientId, treatmentId, state, form) {
+    const patient = patients.find(p => p.id === patientId);
+    const treatment = patient?.treatments.find(t => t.id === treatmentId);
+    if (!treatment || treatment.stoppedOn) return;
+    const stoppedOn = form.elements.stopDate.value;
+    const stopReason = form.elements.reason.value.trim();
+    const parsedDate = new Date(stoppedOn + 'T00:00:00Z');
+    if (!['ended', 'suspended'].includes(state) || !stopReason || stopReason.length > 1000 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(stoppedOn) || !Number.isFinite(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== stoppedOn ||
+        stoppedOn < treatment.start || stoppedOn > dateBefore(0)) {
+        alert('Informe uma data válida entre o início do antibiótico e hoje, e o motivo.');
+        return;
+    }
+    await api.update(patientId, {
+        treatments: patient.treatments.map(t => t.id === treatmentId ? {...t, state, stoppedOn, stopReason} : t)
+    });
+    await reload();
 }
 
 async function addTreatments(id, form) {
@@ -438,6 +478,7 @@ async function moveBed(id) {
 async function renew(id, treatmentId, form) {
     const p = patients.find(x => x.id === id);
     const treatment = p.treatments.find(t => t.id === treatmentId);
+    if (!treatment || treatment.stoppedOn) return;
     const moreDays = form.elements.days.value;
     if (!/^[1-9]\d*$/.test(moreDays) || !Number.isSafeInteger(treatment.duration + Number(moreDays))) {
         alert("Informe um número inteiro positivo.");
@@ -656,7 +697,7 @@ function prefillMessageForms() {
 function exportPDF() {
     // ... Mantido igual ...
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
+    const doc = new jsPDF({ orientation: 'landscape' });
     const title = currentTab === 'active' ? "Relatório: Em Curso (Ativos)" : "Relatório: Histórico de Altas";
     const sourceArray = currentTab === 'active' ? patients : history;
 
@@ -667,10 +708,13 @@ function exportPDF() {
 
     const tableData = sourceArray.flatMap(p => p.treatments.map(t => [
         p.name, p.location, t.drug, t.indication || 'Ainda não registrada',
-        formatDateBR(t.start), currentTab === 'active' ? getStatusInfo(t).text : formatDateBR(p.endDate)
+        formatDateBR(t.start), getStatusInfo(t).text, getStatusInfo(t).rawStatus,
+        t.stoppedOn ? formatFullDate(t.stoppedOn) + '\n' + t.stopReason : '',
+        currentTab === 'history' ? formatFullDate(p.endDate) : ''
     ]));
     const headers = [['Paciente', 'Leito', 'Antibiótico', 'Indicação', 'Início',
-        currentTab === 'active' ? 'Progresso' : 'Alta']];
+        'Progresso', 'Situação', 'Encerramento / suspensão', 'Alta']];
+    doc.setFontSize(8);
 
     doc.autoTable({
         head: headers,
