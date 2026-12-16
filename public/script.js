@@ -2,6 +2,7 @@ let currentTab = 'active';
 let patients = [];
 let history = [];
 let expandedPatientId = null;
+let patientFilter = 'all';
 
 function setLoading(isLoading) {
     const overlay = document.getElementById('loadingOverlay');
@@ -243,15 +244,18 @@ function remainingDaysLabel(treatment, status, discharged = false) {
 
 function renderPatientSummary(patient) {
     const openTasks = (patient.tasks || []).filter(task => !task.done).length;
+    const previewTreatments = patient.treatments.filter(t =>
+        !['suspended', 'ending'].includes(patientFilter) || treatmentMatchesFilter(t, patientFilter)
+    ).slice(0, 2);
     return `<button type="button" class="patient-toggle" aria-expanded="${expandedPatientId === patient.id}"
         aria-controls="patient-details-${patient.id}" onclick="togglePatient('${patient.id}')">
         <span class="card-header"><span class="patient-name">${escapeHTML(patient.name)}</span><span class="location">Leito ${escapeHTML(patient.location)}</span></span>
         <span class="patient-counts">${patient.treatments.length} ${patient.treatments.length === 1 ? 'antibiótico' : 'antibióticos'} · ${openTasks} ${openTasks === 1 ? 'pendência' : 'pendências'}</span>
-        <span class="patient-preview">${patient.treatments.slice(0, 2).map(t => {
+        <span class="patient-preview">${previewTreatments.map(t => {
             const status = getStatusInfo(t, patient.endDate || dateBefore(0));
             return `<span><strong>${escapeHTML(t.drug)}</strong><span>${status.rawStatus} · ${remainingDaysLabel(t, status, Boolean(patient.endDate))}</span><span>${treatmentPlan(t, status, Boolean(patient.endDate))}</span></span>`;
         }).join('')}</span>
-        <span class="patient-more">${patient.treatments.length > 2 ? '+' + (patient.treatments.length - 2) + ' medicamento(s) · ' : ''}<span class="expand-label">Ver acompanhamento</span></span>
+        <span class="patient-more">${patient.treatments.length > previewTreatments.length ? '+' + (patient.treatments.length - previewTreatments.length) + ' medicamento(s) · ' : ''}<span class="expand-label">Ver acompanhamento</span></span>
     </button>`;
 }
 
@@ -413,6 +417,9 @@ async function toggleTask(id, index) {
 
 function switchTab(tab) {
     currentTab = tab;
+    patientFilter = 'all';
+    expandedPatientId = null;
+    document.getElementById('patientFilters').classList.toggle('hidden', tab !== 'active');
     document.getElementById('tabActive').className = tab === 'active' ? 'tab-btn active' : 'tab-btn';
     document.getElementById('tabHistory').className = tab === 'history' ? 'tab-btn active' : 'tab-btn';
 
@@ -423,23 +430,57 @@ function switchTab(tab) {
     render();
 }
 
+function treatmentMatchesFilter(treatment, filter, referenceDate = dateBefore(0)) {
+    if (filter === 'suspended') return treatment.state === 'suspended';
+    const status = getStatusInfo(treatment, referenceDate);
+    return !treatment.stoppedOn && treatment.state !== 'ended' && treatment.state !== 'suspended' &&
+        status.elapsedDays > 0 && status.remainingDays <= 2;
+}
+
+function patientMatchesFilter(patient, filter, referenceDate = dateBefore(0)) {
+    if (filter === 'pending') return (patient.tasks || []).some(task => !task.done);
+    if (filter === 'suspended' || filter === 'ending') {
+        return patient.treatments.some(t => treatmentMatchesFilter(t, filter, referenceDate));
+    }
+    return true;
+}
+
+function setPatientFilter(filter) {
+    patientFilter = filter;
+    expandedPatientId = null;
+    render();
+}
+
+function updateSearch() {
+    expandedPatientId = null;
+    render();
+}
+
 function render() {
     const grid = document.getElementById('cardGrid');
     document.getElementById('tabActive').textContent = 'Em curso · ' + patients.length;
     document.getElementById('tabHistory').textContent = 'Histórico · ' + history.length;
-    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
+    document.querySelectorAll('[data-filter]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.filter === patientFilter));
+    });
+    document.getElementById('filterHint').classList.toggle('hidden', patientFilter !== 'ending');
     grid.innerHTML = '';
 
     let sourceArray = currentTab === 'active' ? patients : history;
 
     const filtered = sourceArray.filter(p =>
-        p.name.toLowerCase().includes(searchTerm) ||
-        p.treatments.some(t => t.drug.toLowerCase().includes(searchTerm)) ||
-        p.location.toLowerCase().includes(searchTerm)
+        patientMatchesFilter(p, patientFilter) && (
+            p.name.toLowerCase().includes(searchTerm) ||
+            p.treatments.some(t => t.drug.toLowerCase().includes(searchTerm)) ||
+            p.location.toLowerCase().includes(searchTerm)
+        )
     );
+    document.getElementById('resultCount').textContent = filtered.length +
+        (filtered.length === 1 ? ' paciente encontrado' : ' pacientes encontrados');
 
     if (filtered.length === 0) {
-        grid.innerHTML = `<div class="no-results">Nenhum registro encontrado em "${currentTab === 'active' ? 'Em Curso' : 'Histórico'}".</div>`;
+        grid.innerHTML = `<div class="no-results">Nenhum paciente corresponde à busca e ao filtro nesta aba.</div>`;
         return;
     }
 

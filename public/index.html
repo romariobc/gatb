@@ -38,9 +38,20 @@
             id="searchInput"
             class="search-input"
             placeholder="Buscar por caso, leito ou antimicrobiano"
-            oninput="render()"
+            oninput="updateSearch()"
             aria-label="Buscar pacientes">
     </div>
+
+    <div id="patientFilters" class="patient-filters">
+        <div class="filter-options" role="group" aria-label="Filtrar pacientes em curso">
+            <button type="button" data-filter="all" aria-pressed="true" onclick="setPatientFilter('all')">Todos</button>
+            <button type="button" data-filter="pending" aria-pressed="false" onclick="setPatientFilter('pending')">Com pendências</button>
+            <button type="button" data-filter="suspended" aria-pressed="false" onclick="setPatientFilter('suspended')">Com antibiótico suspenso</button>
+            <button type="button" data-filter="ending" aria-pressed="false" onclick="setPatientFilter('ending')">Próximos do término</button>
+        </div>
+        <p id="filterHint" class="dates hidden">Antibióticos em curso com até 2 dias efetivos restantes, incluindo os que já alcançaram o prazo previsto.</p>
+    </div>
+    <p id="resultCount" class="dates" role="status" aria-live="polite"></p>
 
     <!-- Painel de adição de novo paciente -->
     <details id="addPanel"><summary>Novo caso fictício</summary><form class="add-panel" onsubmit="event.preventDefault(); addCard()">

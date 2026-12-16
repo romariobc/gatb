@@ -8,6 +8,8 @@ Piloto de estudos em farmácia hospitalar e desenvolvimento web. O projeto explo
 
 Os cartões começam recolhidos, com altura uniforme, identificação, medicamentos e quantidade de pendências. Abra **Ver acompanhamento** para consultar um paciente por vez e expanda o antibiótico desejado para acessar seus registros e ações.
 
+Na aba **Em curso**, os filtros permitem ver pacientes com pendências abertas, com pelo menos um antibiótico atualmente suspenso ou com tratamentos próximos do término. O último filtro considera antibióticos em curso com até dois dias efetivos restantes, incluindo aqueles que já alcançaram o prazo previsto. Medicamentos programados para começar no futuro ficam fora desse critério. A busca por nome, leito ou antimicrobiano é aplicada junto ao filtro. Trocar o filtro, pesquisar ou mudar de aba recolhe os cartões. A aba **Histórico** reinicia a seleção em **Todos**.
+
 Cada medicamento mostra os dias efetivos restantes e a data de término prevista. A previsão soma os dias de suspensão já registrados ao calendário inicial e supõe continuidade após a retomada. Durante uma suspensão aberta, a previsão aguarda a retomada. Medicamentos encerrados mostram a data de encerramento, e pacientes com alta mostram essa situação. Chegar a zero dias restantes mantém o registro aberto até o encerramento ser registrado pela equipe.
 
 ## Experimente uma passagem de plantão
